@@ -70,10 +70,6 @@ def legal_moves(state):
             if flipped_discs(state, (row, col))]
 
 
-# ---------------------------------------------------------------------------
-# Part A stubs. Each one is written together, one small step at a time.
-# ---------------------------------------------------------------------------
-
 def apply_move(state, move):
     """Return a NEW state after the move: place, flip in all directions, switch turn.
 
@@ -81,19 +77,55 @@ def apply_move(state, move):
     Raise ValueError for an illegal move, for a pass when a legal move exists,
     and for a pass in a finished game.
     """
-    raise NotImplementedError('apply_move')
+    rival = opponent(state.player)
+    if move is None:
+        if legal_moves(state):
+            raise ValueError('pass is illegal: the player has a legal move')
+        after_pass = State(state.board, rival)
+        if not legal_moves(after_pass):
+            raise ValueError('pass is illegal: the game is over')
+        return after_pass
+
+    row, col = move
+    if not (0 <= row < SIZE and 0 <= col < SIZE):
+        raise ValueError(f'move {move} is outside the board')
+    flipped = flipped_discs(state, move)
+    if not flipped:
+        raise ValueError(f'move {move} is illegal for {state.player}')
+    board = [list(line) for line in state.board]
+    for r, c in [move] + flipped:
+        board[r][c] = state.player
+    return State(tuple(tuple(line) for line in board), rival)
 
 
 def is_game_over(state):
     """Return True only when BOTH players have no legal move."""
-    raise NotImplementedError('is_game_over')
+    if legal_moves(state):
+        return False
+    return not legal_moves(State(state.board, opponent(state.player)))
 
 
 def winner(state):
-    """In a finished game return 'X', 'O', or None for a tie."""
-    raise NotImplementedError('winner')
+    """In a finished game return 'X', 'O', or None for a tie.
+
+    Raise ValueError when the game is not finished, so None always means a tie.
+    """
+    if not is_game_over(state):
+        raise ValueError('winner is defined only for a finished game')
+    black = sum(row.count(BLACK) for row in state.board)
+    white = sum(row.count(WHITE) for row in state.board)
+    if black == white:
+        return None
+    return BLACK if black > white else WHITE
 
 
 def count_sequences(state, depth):
     """Count the legal move sequences of length exactly depth from state."""
-    raise NotImplementedError('count_sequences')
+    if depth == 0:
+        return 1
+    if is_game_over(state):
+        return 0
+    total = 0
+    for move in legal_moves(state) or [None]:
+        total += count_sequences(apply_move(state, move), depth - 1)
+    return total

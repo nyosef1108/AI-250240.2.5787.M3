@@ -8,12 +8,38 @@ import html
 import inspect
 import io
 import random
+import sys
 import zipfile
 from pathlib import Path
 from urllib.parse import urlparse
 
 import pandas as pd
 import streamlit as st
+
+ROOT = Path(__file__).parent
+
+
+def source_version():
+    """Changes when any source file changes, so modules and checks are refreshed."""
+    return tuple((p.name, p.stat().st_mtime_ns) for p in sorted(ROOT.glob('*.py')))
+
+
+@st.cache_resource
+def loaded_version():
+    """One record for the whole server process: the version of the loaded modules."""
+    return {}
+
+
+def forget_old_modules():
+    """After an upload the running server may keep old modules. Import them again."""
+    version = source_version()
+    if loaded_version().get('files') != version:
+        for path in ROOT.glob('*.py'):
+            sys.modules.pop(path.stem, None)
+        loaded_version()['files'] = version
+
+
+forget_old_modules()
 
 import agents
 import checks
@@ -29,7 +55,6 @@ import search
 import stats
 import tournament
 
-ROOT = Path(__file__).parent
 ICONS = {'pass': '✅', 'fail': '❌', 'todo': '⬜'}
 STATUS = {'pass': 'עבר', 'fail': 'נכשל', 'todo': 'טרם מומש'}
 DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -43,11 +68,6 @@ textarea {direction: rtl; text-align: right;}
 
 
 # --- Shared pieces ----------------------------------------------------------
-
-def source_version():
-    """Changes when any source file changes, so cached checks are run again."""
-    return tuple((p.name, p.stat().st_mtime_ns) for p in sorted(ROOT.glob('*.py')))
-
 
 @st.cache_data(show_spinner='מריץ בדיקות...')
 def cached_checks(version, part):
@@ -307,8 +327,9 @@ def part_a():
                 for depth, expected in experiments.EXPECTED_SEQUENCES.items()]
         show_table(pd.DataFrame(rows, columns=['אורך', 'צפוי', 'התקבל']))
     demo(sequences)
-    show_source(reversi.legal_moves, reversi.apply_move, reversi.is_game_over,
-                reversi.winner, reversi.count_sequences)
+    show_source(reversi.opponent, reversi.flipped_discs, reversi.legal_moves,
+                reversi.apply_move, reversi.is_game_over, reversi.winner,
+                reversi.count_sequences)
 
 
 def part_b():

@@ -1,7 +1,11 @@
 """Checks for reversi.py. Run: python3 test_reversi.py"""
 
+import random
+
 from reversi import (BLACK, EMPTY, LOSS, SIZE, VICTORY, WHITE, State,
-                     board_to_string, flipped_discs, initial_state, legal_moves)
+                     apply_move, board_to_string, count_sequences,
+                     flipped_discs, initial_state, is_game_over, legal_moves,
+                     winner)
 
 
 def make_state(rows, player):
@@ -68,6 +72,80 @@ def test_all_eight_directions():
     assert len(flipped_discs(state, (3, 3))) == 8
 
 
+def test_apply_move():
+    start = initial_state()
+    after = apply_move(start, (4, 5))
+    print('after black plays (4, 5):')
+    print(board_to_string(after))
+    assert after == make_state({3: '---OX---', 4: '---XXX--'}, WHITE)
+    assert start == initial_state()     # the input did not change
+
+
+def test_pass():
+    before = make_state({0: 'XO'}, WHITE)       # white is stuck, black is not
+    after = apply_move(before, None)
+    assert after.board == before.board and after.player == BLACK
+
+
+def test_illegal_moves():
+    cases = [('illegal cell', initial_state(), (0, 0)),
+             ('occupied cell', initial_state(), (3, 3)),
+             ('outside the board', initial_state(), (-1, 0)),
+             ('pass with a legal move', initial_state(), None),
+             ('pass in a finished game', make_state({0: 'XX'}, WHITE), None)]
+    for name, state, move in cases:
+        try:
+            apply_move(state, move)
+        except ValueError as error:
+            print(f'{name}: {error}')
+        else:
+            raise AssertionError(f'{name} was accepted')
+
+
+def test_is_game_over():
+    assert not is_game_over(initial_state())
+    assert not is_game_over(make_state({0: 'XO'}, WHITE))   # only white is stuck
+    assert is_game_over(make_state({0: 'XX'}, WHITE))       # both are stuck
+
+
+def test_winner():
+    assert winner(make_state({0: 'XX'}, WHITE)) == BLACK
+    assert winner(make_state({0: 'OO'}, WHITE)) == WHITE
+    assert winner(make_state({0: 'X', 7: '-------O'}, BLACK)) is None
+    try:
+        winner(initial_state())
+    except ValueError as error:
+        print('winner at the start:', error)
+    else:
+        raise AssertionError('winner accepted an unfinished game')
+
+
+def test_count_sequences():
+    for depth, expected in ((1, 4), (2, 12), (3, 56), (4, 244), (5, 1396)):
+        found = count_sequences(initial_state(), depth)
+        print(f'depth {depth}: expected {expected}, found {found}')
+        assert found == expected
+    stuck = make_state({0: 'XO'}, WHITE)
+    assert count_sequences(stuck, 1) == 1       # the pass is one move
+    assert count_sequences(stuck, 2) == 1       # pass, then (0, 2)
+    assert count_sequences(stuck, 3) == 0       # the game ends after two moves
+
+
+def test_random_games():
+    rng = random.Random(0)
+    results = {BLACK: 0, WHITE: 0, None: 0}
+    passes = 0
+    for _ in range(200):
+        state = initial_state()
+        while not is_game_over(state):
+            moves = legal_moves(state)
+            passes += not moves
+            state = apply_move(state, rng.choice(moves) if moves else None)
+        results[winner(state)] += 1
+    print(f'200 random games: {results}, passes: {passes}')
+    assert sum(results.values()) == 200 and passes > 0
+
+
 if __name__ == '__main__':
     print(board_to_string(initial_state()))
     test_initial_state()
@@ -77,4 +155,11 @@ if __name__ == '__main__':
     test_figure_1()
     test_closing_rules()
     test_all_eight_directions()
+    test_apply_move()
+    test_pass()
+    test_illegal_moves()
+    test_is_game_over()
+    test_winner()
+    test_count_sequences()
+    test_random_games()
     print('all checks passed')
