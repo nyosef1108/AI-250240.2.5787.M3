@@ -11,6 +11,10 @@ VICTORY = 10**20
 LOSS = -10**20
 TIE = 0
 
+DIRECTIONS = [(-1, -1), (-1, 0), (-1, 1),
+              (0, -1),           (0, 1),
+              (1, -1),  (1, 0),  (1, 1)]
+
 
 class State(NamedTuple):
     board: tuple    # 8 rows, each row is a tuple of 8 cells
@@ -34,17 +38,41 @@ def board_to_string(state):
     return '\n'.join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Part A stubs. Each one is written together, one small step at a time.
-# ---------------------------------------------------------------------------
+def opponent(player):
+    """Return the other player."""
+    return WHITE if player == BLACK else BLACK
+
+
+def flipped_discs(state, move):
+    """Return the list of opponent discs that state.player flips by playing move."""
+    row, col = move
+    if state.board[row][col] != EMPTY:
+        return []
+    rival = opponent(state.player)
+    flipped = []
+    for d_row, d_col in DIRECTIONS:
+        line = []
+        r, c = row + d_row, col + d_col
+        while 0 <= r < SIZE and 0 <= c < SIZE and state.board[r][c] == rival:
+            line.append((r, c))
+            r, c = r + d_row, c + d_col
+        if 0 <= r < SIZE and 0 <= c < SIZE and state.board[r][c] == state.player:
+            flipped.extend(line)
+    return flipped
+
 
 def legal_moves(state):
     """Return the list of (row, col) moves of state.player, sorted by (row, col).
 
     Return [] when the player has no legal move.
     """
-    raise NotImplementedError('legal_moves')
+    return [(row, col) for row in range(SIZE) for col in range(SIZE)
+            if flipped_discs(state, (row, col))]
 
+
+# ---------------------------------------------------------------------------
+# Part A stubs. Each one is written together, one small step at a time.
+# ---------------------------------------------------------------------------
 
 def apply_move(state, move):
     """Return a NEW state after the move: place, flip in all directions, switch turn.
