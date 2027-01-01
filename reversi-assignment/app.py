@@ -5,10 +5,12 @@ The app only shows saved results; long experiments run with experiments.py.
 """
 
 import html
+import importlib
 import inspect
 import io
 import random
 import sys
+import threading
 import zipfile
 from pathlib import Path
 from urllib.parse import urlparse
@@ -27,16 +29,25 @@ def source_version():
 @st.cache_resource
 def loaded_version():
     """One record for the whole server process: the version of the loaded modules."""
-    return {}
+    return {'lock': threading.Lock()}
 
 
 def forget_old_modules():
-    """After an upload the running server may keep old modules. Import them again."""
-    version = source_version()
-    if loaded_version().get('files') != version:
-        for path in ROOT.glob('*.py'):
-            sys.modules.pop(path.stem, None)
-        loaded_version()['files'] = version
+    """After an upload the running server may keep old modules. Import them again.
+
+    The lock makes a second visitor wait until the first one has finished.
+    """
+    loaded = loaded_version()
+    with loaded['lock']:
+        version = source_version()
+        if loaded.get('files') != version:
+            names = [p.stem for p in ROOT.glob('*.py')
+                     if p.stem != 'app' and not p.stem.startswith('test_')]
+            for name in names:
+                sys.modules.pop(name, None)
+            for name in names:
+                importlib.import_module(name)
+            loaded['files'] = version
 
 
 forget_old_modules()
@@ -60,11 +71,53 @@ ICONS = {'pass': '✅', 'fail': '❌', 'todo': '⬜'}
 STATUS = {'pass': 'עבר', 'fail': 'נכשל', 'todo': 'טרם מומש'}
 DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
+# The whole design is here. Streamlit has no right-to-left mode, so the CSS adds it.
 CSS = """<style>
-[data-testid="stMain"], [data-testid="stSidebarContent"] {direction: rtl; text-align: right;}
-[data-testid="stMain"] th, [data-testid="stMain"] td {text-align: right !important;}
+@import url('https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&display=swap');
+
+/* Hebrew text: right to left, aligned to the right. Code and boards stay left to right. */
+.stApp {font-family: "Source Sans", "Assistant", "Segoe UI", Arial, sans-serif;}
+[data-testid="stMain"], [data-testid="stSidebarContent"], [data-baseweb="popover"],
+[data-testid="stMain"] [data-testid="stMarkdownContainer"], [data-testid="stHeading"],
+[data-testid="stMain"] textarea {direction: rtl; text-align: right;}
+[data-testid="stMain"] :is(h1, h2, h3, p, th, td) {text-align: right !important;}
+[data-testid="stMain"] button p {text-align: center !important;}
 pre, code, [data-testid="stCode"], .board {direction: ltr; text-align: left; unicode-bidi: isolate;}
-textarea {direction: rtl; text-align: right;}
+[role="listbox"], [role="option"] {direction: rtl; text-align: right;}
+[data-testid="stSelectbox"] input, [role="option"] * {text-align: right; unicode-bidi: plaintext;}
+[data-testid="stSlider"] [data-baseweb="slider"] {direction: ltr;}
+
+/* Page: a readable width and calmer headings. */
+[data-testid="stMainBlockContainer"] {max-width: 1100px; padding-top: 4rem;}
+[data-testid="stMain"] h1 {font-size: 2.1rem; padding: 0 0 .5rem;}
+[data-testid="stMain"] h2, [data-testid="stMain"] h3 {font-size: 1.35rem; padding: 1rem 0 .4rem;}
+
+/* Sidebar on the right. It also has to slide out to the right, not to the left. */
+[data-testid="stAppViewContainer"] {flex-direction: row-reverse; overflow-x: hidden;}
+[data-testid="stSidebar"] {border-left: 1px solid rgba(128, 128, 128, .25);}
+[data-testid="stSidebar"]:is([aria-expanded="false"], [data-collapsed="true"]) {transform: translateX(300px) !important;}
+[data-testid="stSidebar"] [style*="col-resize"] {display: none;}
+[data-testid="stToolbar"] {flex-direction: row-reverse;}
+[data-testid="stToolbar"] > div {flex-direction: row-reverse;}
+[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"] {transform: scaleX(-1);}
+[data-testid="stSidebarCollapseButton"] {visibility: visible !important;}
+
+/* Sidebar contents: app name, group headings, one short line for each page. */
+[data-testid="stSidebarHeader"] {height: 3.5rem; margin: 0; padding: 0 1.25rem;}
+[data-testid="stSidebarHeader"]::before {content: "⚫ רברסי: תרגיל 3"; font-size: 1.15rem;
+    font-weight: 700;}
+[data-testid="stSidebarNav"] {padding: 0 0 4rem;}
+[data-testid="stSidebarUserContent"] {display: none;}
+[data-testid="stNavSectionHeader"] {margin-top: .6rem; padding-top: .6rem;
+    border-top: 1px solid rgba(128, 128, 128, .25);}
+[data-testid="stNavSectionHeader"] p {font-size: .85rem; font-weight: 700;}
+[data-testid="stSidebarNavLinkContainer"] {margin: 0; padding: 0; height: 1.9rem;}
+[data-testid="stSidebarNavLink"] {margin: 0; height: 1.8rem; padding: 0 .6rem;
+    border-right: 3px solid transparent;}
+[data-testid="stSidebarNavLink"] p {font-size: .95rem;}
+[data-testid="stSidebarNavLink"]:hover {background: rgba(128, 128, 128, .12);}
+[data-testid="stSidebarNavLink"][aria-current="page"] {background: rgba(128, 128, 128, .22);
+    border-right-color: #2f7d4f;}
 </style>"""
 
 
@@ -80,17 +133,19 @@ def outcomes_for(part=None):
 
 
 def show_table(data):
-    """Show a small table. A left-to-right mark keeps the minus before the number."""
-    marked = data.astype(str).map(lambda v: '\u200e' + v if v.startswith(('-', '+')) else v)
+    """Show a small table. Signed numbers and moves such as (2, 3) stay left to right."""
+    marked = data.astype(str).map(
+        lambda v: f'\u2066{v}\u2069' if v.startswith(('-', '+', '(')) else v)
     st.table(marked.set_index(marked.columns[0]))
 
 
 def show_checks(part):
     outcomes = outcomes_for(part)
-    show_table(pd.DataFrame({
-        'בדיקה': [o.title for o in outcomes],
-        'מצב': [f'{ICONS[o.status]} {STATUS[o.status]}' for o in outcomes],
-        'פירוט': [o.detail for o in outcomes]}))
+    columns = {'בדיקה': [o.title for o in outcomes],
+               'מצב': [f'{ICONS[o.status]} {STATUS[o.status]}' for o in outcomes]}
+    if any(o.detail for o in outcomes):
+        columns['פירוט'] = [o.detail for o in outcomes]
+    show_table(pd.DataFrame(columns))
 
 
 def show_source(*functions):
@@ -462,20 +517,40 @@ def part_g():
 
 # --- Navigation -------------------------------------------------------------
 
+# Short sidebar names, so that every page fits in one line. The full title is on the page.
+REPORT_MENU = {
+    'setup': ('הגדרות הניסוי', 'tune'), 'results': ('טבלת תוצאות', 'table_chart'),
+    'elo': ('גרף Elo', 'bar_chart'), 'nodes': ('צמתים וזמנים', 'timer'),
+    'q1': ('שאלה 1: סדר Elo', 'help'), 'q2': ('שאלה 2: עומק 2 מול 4', 'help'),
+    'q3': ('שאלה 3: MCTS', 'help'), 'q4a': ('שאלה 4א: פונקציית הערכה', 'help'),
+    'q4b': ('שאלה 4ב: הקבוע c', 'help')}
+CODE_MENU = [
+    (part_a, 'א. חוקי המשחק', 'grid_on'), (part_b, 'ב. פונקציית הערכה', 'balance'),
+    (part_c, 'ג. ניהול משחק', 'sports_esports'), (part_d, 'ד. Minimax', 'account_tree'),
+    (part_e, 'ה. Alpha-Beta', 'content_cut'), (part_f, 'ו. MCTS', 'casino'),
+    (part_g, 'ז. טורניר ו-Elo', 'emoji_events')]
+
+
+def menu_page(function, title, icon, path, default=False):
+    return st.Page(function, title=title, icon=f':material/{icon}:', url_path=path,
+                   default=default)
+
+
 def main():
     st.set_page_config(page_title='רברסי וטורניר סוכנים', page_icon='⚫', layout='wide')
     st.markdown(CSS, unsafe_allow_html=True)
-    code_pages = [('חלק א: מימוש המשחק', part_a), ('חלק ב: פונקציית הערכה', part_b),
-                  ('חלק ג: ניהול משחק', part_c), ('חלק ד: Minimax', part_d),
-                  ('חלק ה: Alpha-Beta', part_e), ('חלק ו: MCTS', part_f),
-                  ('חלק ז: טורניר ו-Elo', part_g)]
+    report_pages = []
+    for section in report.SECTIONS:
+        title, icon = REPORT_MENU.get(section.key, (section.title, 'article'))
+        report_pages.append(menu_page(section_page(section), title, icon,
+                                      f'report-{section.key}'))
     st.navigation({
-        'התחלה': [st.Page(overview_page, title='מצב הפרויקט', url_path='overview', default=True)],
-        'הדוח': [st.Page(section_page(s), title=s.title, url_path=f'report-{s.key}')
-                 for s in report.SECTIONS]
-        + [st.Page(export_page, title='הפקת הדוח', url_path='export')],
-        'חלקי הקוד': [st.Page(page, title=title, url_path=page.__name__.replace('_', '-'))
-                      for title, page in code_pages],
+        '': [menu_page(overview_page, 'מצב הפרויקט', 'home', 'overview', default=True)],
+        'הקוד: חלקים א עד ז': [
+            menu_page(function, title, icon, function.__name__.replace('_', '-'))
+            for function, title, icon in CODE_MENU],
+        'הדוח: חלק ח': report_pages
+        + [menu_page(export_page, 'הפקת הדוח והגשה', 'download', 'export')],
     }, expanded=True).run()
 
 
