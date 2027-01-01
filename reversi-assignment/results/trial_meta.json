@@ -1,0 +1,62 @@
+{
+  "parameters": {
+    "seed": 2026,
+    "games": 56,
+    "opening_plies": 4,
+    "weights": {
+      "discs": 1,
+      "mobility": 5,
+      "corners": 50,
+      "corner_danger": -10
+    },
+    "agents": {
+      "AlphaBeta-d2": {
+        "type": "alphabeta",
+        "depth": 2,
+        "heuristic": "own",
+        "ordering": true
+      },
+      "AlphaBeta-d4": {
+        "type": "alphabeta",
+        "depth": 4,
+        "heuristic": "own",
+        "ordering": true
+      },
+      "Greedy": {
+        "type": "greedy"
+      },
+      "MCTS-200": {
+        "type": "mcts",
+        "iterations": 200,
+        "c": 1.4
+      },
+      "MCTS-50": {
+        "type": "mcts",
+        "iterations": 50,
+        "c": 1.4
+      },
+      "MCTS-500": {
+        "type": "mcts",
+        "iterations": 500,
+        "c": 1.4
+      },
+      "Minimax-d2": {
+        "type": "minimax",
+        "depth": 2,
+        "heuristic": "own"
+      },
+      "Random": {
+        "type": "random"
+      }
+    }
+  },
+  "environment": {
+    "python": "3.13.18",
+    "implementation": "CPython",
+    "system": "Linux x86_64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cpu_count": 4
+  },
+  "workers": 2,
+  "started": "2026-12-31T05:53:59+00:00"
+}

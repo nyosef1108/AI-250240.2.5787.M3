@@ -1,0 +1,32 @@
+{
+  "parameters": {
+    "seed": 2026,
+    "weights": {
+      "discs": 1,
+      "mobility": 5,
+      "corners": 50,
+      "corner_danger": -10
+    },
+    "depths": [
+      2,
+      3,
+      4
+    ],
+    "position_plies": [
+      4,
+      12,
+      20,
+      28,
+      36,
+      44
+    ],
+    "positions_per_ply": 5
+  },
+  "environment": {
+    "python": "3.13.18",
+    "implementation": "CPython",
+    "system": "Linux x86_64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cpu_count": 4
+  }
+}
