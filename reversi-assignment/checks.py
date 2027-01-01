@@ -10,6 +10,7 @@ import traceback
 from typing import NamedTuple
 
 import agents
+import bitboard
 import config
 import elo
 import experiments
@@ -295,6 +296,27 @@ def mcts_reward():
     expect((root.visits, child.visits, grandchild.visits) == (2, 2, 2), 'מספר ביקורים שגוי')
     expect(grandchild.wins == 1.5, 'צומת שנוצר ממהלך X: 1 על ניצחון ו-0.5 על תיקו')
     expect(child.wins == 0.5, 'צומת שנוצר מדילוג של O: 0 על הפסד ו-0.5 על תיקו')
+
+
+@check('F', 'הסימולציה המהירה זהה לחוקי המשחק ב-reversi.py')
+def fast_rules():
+    def bits(squares):
+        return sum(1 << (8 * row + col) for row, col in squares)
+
+    for number, state in enumerate(random_states(60, seed=8)):
+        own, rival = bitboard.to_bits(state)
+        moves = reversi.legal_moves(state)
+        expect(bitboard.move_bits(own, rival) == bits(moves), 'מהלכים חוקיים שונים')
+        for move in moves:
+            expect(bitboard.flip_bits(own, rival, bits([move]))
+                   == bits(reversi.flipped_discs(state, move)), f'היפוך שונה ב-{move}')
+        rng, slow = random.Random(number), state
+        while not reversi.is_game_over(slow):
+            options = reversi.legal_moves(slow)
+            slow = reversi.apply_move(
+                slow, options[rng.randrange(len(options))] if options else None)
+        expect(bitboard.random_playout(state, random.Random(number)) == reversi.winner(slow),
+               'אותו זרע נתן תוצאת סימולציה שונה')
 
 
 # --- Part G -----------------------------------------------------------------

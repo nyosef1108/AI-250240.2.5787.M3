@@ -99,7 +99,7 @@ def run_nodes():
 def matched_schedule(variants, rivals, openings, seed):
     """Every variant meets every rival on exactly the same openings, in both colors."""
     rng = random.Random(seed)
-    states = [tournament.random_opening(rng) for _ in range(openings)]
+    states = tournament.distinct_openings(rng, openings)
     schedule = []
     pairs = [(variant, rival) for variant in variants for rival in rivals]
     for pair_id, (variant, rival) in enumerate(pairs, 1):

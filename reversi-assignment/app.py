@@ -42,6 +42,7 @@ def forget_old_modules():
 forget_old_modules()
 
 import agents
+import bitboard
 import checks
 import config
 import elo
@@ -349,7 +350,8 @@ def part_b():
                                 ('היוריסטיקה שלנו', heuristics.my_heuristic))]
         show_table(pd.DataFrame(rows, columns=['יוריסטיקה', 'לשחור', 'ללבן']))
     demo(values)
-    show_source(heuristics.disc_difference, heuristics.my_heuristic, heuristics.value)
+    show_source(heuristics.disc_difference, heuristics.mobility_difference,
+                heuristics.corner_differences, heuristics.my_heuristic, heuristics.value)
 
 
 def part_c():
@@ -423,8 +425,9 @@ def part_f():
         show_table(pd.DataFrame(rows, columns=['מהלך', 'ביקורים n', 'תגמול w', 'ממוצע w/n']))
     if st.button('הרצת החיפוש', type='primary'):
         demo(run)
-    show_source(mcts.Node, mcts.uct_score, mcts.select, mcts.expand, mcts.simulate,
-                mcts.backpropagate, mcts.mcts_search)
+    show_source(mcts.Node, mcts.make_node, mcts.uct_score, mcts.select, mcts.expand,
+                mcts.simulate, mcts.backpropagate, mcts.mcts_search, bitboard.to_bits,
+                bitboard.move_bits, bitboard.flip_bits, bitboard.random_playout)
 
 
 def part_g():
@@ -454,7 +457,7 @@ def part_g():
             columns=['סוכן', 'ניקוד צפוי E', 'דירוג חדש']))
     demo(calculate)
     show_source(elo.expected_score, elo.update_ratings, elo.shuffled_ratings,
-                tournament.random_opening, tournament.make_schedule)
+                tournament.random_opening, tournament.distinct_openings, tournament.make_schedule)
 
 
 # --- Navigation -------------------------------------------------------------

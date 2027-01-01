@@ -11,7 +11,7 @@
 ```bash
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt  # Python 3.10+
 
 python checks.py                 # checks against the assignment
 streamlit run app.py             # the app
@@ -34,16 +34,25 @@ python experiments.py mcts-c     # question 4
 |---|---|
 | `reversi.py` | חלק א: חוקי המשחק |
 | `heuristics.py` | חלק ב: פונקציית ההערכה והמשקלים |
+| `bitboard.py` | גרסה מהירה של חוקי המשחק, לסימולציות של MCTS ולחישוב הניידות |
 | `game.py`, `agents.py` | חלק ג: ניהול משחק והסוכנים |
 | `search.py` | חלקים ד, ה: Minimax ו-Alpha-Beta |
 | `mcts.py` | חלק ו: MCTS |
 | `tournament.py`, `elo.py` | חלק ז: פתיחות, לוח משחקים ודירוג |
 | `config.py` | כל הפרמטרים והזרע האקראי |
-| `checks.py`, `test_reversi.py` | בדיקות מול דרישות התרגיל |
+| `checks.py`, `test_reversi.py`, `test_heuristics.py` | בדיקות מול דרישות התרגיל |
 | `runner.py`, `experiments.py` | הרצת הניסויים ושמירתם ב-`results/` |
 | `stats.py`, `report.py` | הטבלאות, הגרף וקובץ ה-Word |
 | `app.py` | האפליקציה |
 | `report/answers.json` | הטקסטים שנכתבו לדוח |
+
+## בחירות שתועדו
+
+- **היוריסטיקה שלנו:** `1·discs + 5·mobility + 50·corners - 10·corner_danger`. כל גורם הוא הפרש בין השחקן ליריב. `corner_danger` סופר דיסקיות שצמודות לפינה ריקה.
+- **סוכן חמדן, Minimax ו-Alpha-Beta בלי סידור:** בשוויון נבחר המהלך הראשון לפי (row, col).
+- **סידור המהלכים ב-Alpha-Beta:** פינות, שאר משבצות השפה, משבצות פנימיות, ובסוף משבצות שצמודות לפינה ריקה. בשוויון נבחר הראשון לפי הסדר הזה, ולכן המהלך יכול להיות שונה מזה של Minimax, אבל הערך זהה.
+- **MCTS:** בשוויון במספר הביקורים נבחר הבן עם ממוצע `w/n` גבוה יותר, ואז הראשון לפי (row, col). בהרחבה המהלך נבחר באקראי מבין אלה שטרם נוסו.
+- **פתיחות:** עשר הפתיחות של כל זוג שונות זו מזו. פתיחה שחוזרת מוגרלת מחדש.
 
 ## קובצי התוצאות
 

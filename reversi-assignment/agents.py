@@ -10,7 +10,7 @@ import config
 import mcts
 import search
 from heuristics import HEURISTICS
-from reversi import apply_move, legal_moves
+from reversi import flipped_discs, legal_moves
 
 
 class RandomAgent:
@@ -21,7 +21,8 @@ class RandomAgent:
 
     def choose_move(self, state):
         """Return a uniformly random legal move, or None if there is none."""
-        raise NotImplementedError('RandomAgent.choose_move')
+        moves = legal_moves(state)
+        return self.rng.choice(moves) if moves else None
 
 
 class GreedyAgent:
@@ -30,9 +31,11 @@ class GreedyAgent:
     def choose_move(self, state):
         """Return the move that flips the most discs (the new disc not counted).
 
-        Document the tie-breaking rule here.
+        Tie: the first move in (row, col) order. max() keeps the first maximum,
+        and legal_moves is sorted. Return None if there is no legal move.
         """
-        raise NotImplementedError('GreedyAgent.choose_move')
+        return max(legal_moves(state), default=None,
+                   key=lambda move: len(flipped_discs(state, move)))
 
 
 class MinimaxAgent:
